@@ -11,6 +11,9 @@ const ess = (c) => `<path d="${S}" fill="none" stroke="${c}" stroke-width="96" s
 // Glifo centrado no quadro (desce 30px para equilibrar folhas + cifrão).
 const glyph = (parts, scale = 1) =>
   `<g transform="translate(512 542) scale(${scale}) translate(-512 -512) translate(0 30)">${parts}</g>`;
+// Ícone adaptativo Android: centraliza o bbox real do glifo (x 303..723, y 138..851 no desenho) no centro do quadro.
+const glyphCentered = (parts, scale) =>
+  `<g transform="translate(512 512) scale(${scale}) translate(-513.4 -494.2)">${parts}</g>`;
 const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">${body}</svg>`;
 const tile = `<rect width="1024" height="1024" rx="224" fill="${F}"/>`;
 const full = (c = {}) => stem(c.stem ?? B) + leafR(c.r ?? B) + leafL(c.l ?? O) + bar(c.bar ?? W) + ess(c.s ?? W);
@@ -30,8 +33,8 @@ const shots = [
   [path.join(outAssets, 'splash-icon.png'), svg(tile + glyph(stem(B) + bar(W) + ess(W))), 1024, true],
   [path.join(outAssets, 'android-icon-background.png'), svg(`<rect width="1024" height="1024" fill="${F}"/>`), 1024, false],
   // Zona segura do ícone adaptativo: ~66% central.
-  [path.join(outAssets, 'android-icon-foreground.png'), svg(glyph(full(), 0.7)), 1024, true],
-  [path.join(outAssets, 'android-icon-monochrome.png'), svg(glyph(full({ stem: W, r: W, l: W }), 0.7)), 1024, true],
+  [path.join(outAssets, 'android-icon-foreground.png'), svg(glyphCentered(full(), 0.7)), 1024, true],
+  [path.join(outAssets, 'android-icon-monochrome.png'), svg(glyphCentered(full({ stem: W, r: W, l: W }), 0.7)), 1024, true],
   // Camadas da animação de abertura (mesmo quadro de 1024, empilhadas).
   [path.join(outLogo, 'mark-base.png'), svg(tile + glyph(stem(B) + bar(W) + ess(W))), 1024, true],
   [path.join(outLogo, 'mark-leaf-right.png'), svg(glyph(leafR(B))), 1024, true],
@@ -39,6 +42,7 @@ const shots = [
 ];
 const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 shots.forEach(([out, s, size, transparent], i) => {
+  if (process.env.ONLY && !path.basename(out).startsWith(process.env.ONLY)) return;
   const html = path.join(work, `shot${i}.html`);
   fs.writeFileSync(html, `<!doctype html><html><body style="margin:0;background:transparent;overflow:hidden">${s.replace('width="1024" height="1024"', `width="${size}" height="${size}"`)}</body></html>`);
   const args = ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--window-size=${size},${size}`, `--screenshot=${out}`];
