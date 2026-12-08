@@ -1,0 +1,63 @@
+name: iOS IPA (sem assinatura)
+
+# Gera um .ipa SEM assinatura para ser assinado e instalado depois com Sideloadly/AltStore
+# usando um Apple ID gratuito. Rode em: Actions > "iOS IPA (sem assinatura)" > Run workflow.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Gerar projeto nativo iOS
+        run: npx expo prebuild --platform ios --no-install
+        env:
+          CI: "1"
+
+      - name: Instalar pods
+        working-directory: ios
+        run: pod install
+
+      - name: Compilar (Release, sem assinatura)
+        working-directory: ios
+        run: |
+          WORKSPACE=$(ls -d *.xcworkspace | head -n1)
+          SCHEME="${WORKSPACE%.xcworkspace}"
+          echo "Workspace: $WORKSPACE | Scheme: $SCHEME"
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Empacotar .ipa
+        working-directory: ios
+        run: |
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -n1)
+          echo "App: $APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry spendless-unsigned.ipa Payload
+          ls -lh spendless-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spendless-unsigned-ipa
+          path: ios/spendless-unsigned.ipa
+          retention-days: 14
